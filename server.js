@@ -2,8 +2,12 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import makeWASocket, { useMultiFileAuthState, DisconnectReason, Browsers } from '@whiskeysockets/baileys';
 import pino from 'pino';
+
+// FIX KUU HAPA - Baileys v6 inaitwa hivi
+import pkg from '@whiskeysockets/baileys';
+const { default: makeWASocket, useMultiFileAuthState, DisconnectReason, Browsers, fetchLatestBaileysVersion } = pkg;
+
 import { nexusMenu } from './menu.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,15 +18,19 @@ app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
 let sock = null;
-let currentPairingCode = null;
+let pairingNumber = null;
 
 async function startBot(number) {
   const { state, saveCreds } = await useMultiFileAuthState(`./sessions/${number}`);
+  const { version } = await fetchLatestBaileysVersion();
+
   sock = makeWASocket({
+    version,
     logger: pino({ level: 'silent' }),
     auth: state,
     browser: Browsers.macOS('Safari'),
     printQRInTerminal: false,
+    syncFullHistory: false,
   });
 
   sock.ev.on('creds.update', saveCreds);
@@ -31,12 +39,12 @@ async function startBot(number) {
     const { connection, lastDisconnect } = update;
     if (connection === 'close') {
       const shouldReconnect = lastDisconnect?.error?.output?.statusCode !== DisconnectReason.loggedOut;
+      console.log('Connection closed, reconnect?', shouldReconnect);
       if (shouldReconnect) startBot(number);
     }
     if (connection === 'open') console.log('NEXUS BOT CONNECTED:', number);
   });
 
-  // .menu handler
   sock.ev.on('messages.upsert', async ({ messages }) => {
     const msg = messages[0];
     if (!msg.message || msg.key.fromMe) return;
@@ -52,32 +60,36 @@ async function startBot(number) {
     if (text.trim() === '.alive') {
       await sock.sendMessage(jid, { text: '*NEXUS BOT* is Alive ✅\nVersion: v4\nOwner: mohd' });
     }
-    if (text.trim() === '.owner') {
-      await sock.sendMessage(jid, { text: '*OWNER:* mohd\n*NUMBER:* 255773001107' });
-    }
   });
   return sock;
 }
 
-// API: Generate Pairing Code
 app.post('/api/pair', async (req, res) => {
   try {
     let { number } = req.body;
-    number = number.replace(/[^0-9]/g, '');
-    if (!number.startsWith('255')) return res.json({ error: 'Weka namba kuanzia 255, mfano 255773001107' });
+    number = String(number || '').replace(/[^0-9]/g, '');
+    if (!number.startsWith('255') || number.length !== 12) {
+      return res.json({ error: 'Weka namba sahihi kuanzia 255, mfano 255748521107' });
+    }
 
-    if (!sock) await startBot(number);
-    // Baileys pairing code
+    if (!sock || pairingNumber !== number) {
+      pairingNumber = number;
+      await startBot(number);
+      // Subiri socket ianze kidogo kabla ya kuomba code
+      await new Promise(r => setTimeout(r, 1500));
+    }
+
     const code = await sock.requestPairingCode(number);
-    currentPairingCode = code;
+    console.log('Pairing Code for', number, ':', code);
     res.json({ success: true, code, message: 'Ingiza hii code kwenye WhatsApp > Linked Devices > Link with phone number' });
   } catch (e) {
-    console.log(e);
-    res.json({ error: 'Imeshindikana, jaribu tena. Hakikisha namba ni sahihi.' });
+    console.log('PAIR ERROR:', e);
+    sock = null;
+    res.json({ error: 'Imeshindikana, jaribu tena baada ya sekunde 10. Hakikisha namba haijaunganishwa kwenye bot nyingine.' });
   }
 });
 
 app.get('/api/status', (req, res) => res.json({ connected: !!sock }));
 
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 10000;
 app.listen(PORT, () => console.log('NEXUS BOT running on', PORT));
