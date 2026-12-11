@@ -1,4 +1,4 @@
-module.exports = (prefix = '.') => {
+module.exports = (prefix='.') => {
 return `*𝐍𝐄𝐗𝐔𝐒 𝐁𝐎𝐓*
 > ╭────↯
 > ➠ *𝙾𝚆𝙽𝙴𝚁:* mohd
