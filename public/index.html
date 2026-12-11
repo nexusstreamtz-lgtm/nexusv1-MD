@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="sw">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS BOT v4 - Pairing Generator</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:Inter,Arial;background:#05050f;color:#fff;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:16px;background-image:url('https://i.postimg.cc/6qdcFj0C/IMG-20261209-WA0180.jpg');background-size:cover;background-position:center}
+body::before{content:'';position:fixed;inset:0;background:rgba(0,0,0,.78);z-index:0}
+.card{position:relative;z-index:1;width:100%;max-width:420px;background:rgba(15,15,30,.95);border:1px solid rgba(255,215,0,.4);border-radius:22px;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.6)}
+.card img{width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid #FFD700;margin-bottom:12px}
+h1{font-size:24px;letter-spacing:1px}
+h1 span{color:#FFD700}
+p{color:#aaa;font-size:13px;margin:8px 0 18px;line-height:1.5}
+label{display:block;text-align:left;font-size:12px;font-weight:800;margin-bottom:6px;color:#FFD700}
+input{width:100%;background:#1a1a2e;border:1px solid #333;color:#fff;padding:14px;border-radius:12px;font-size:16px;outline:none;margin-bottom:12px}
+input:focus{border-color:#FFD700}
+button{width:100%;background:linear-gradient(135deg,#FFD700,#FFA500);color:#000;border:none;padding:14px;border-radius:12px;font-weight:900;font-size:15px;cursor:pointer}
+button:disabled{opacity:.6}
+.code-box{display:none;margin-top:18px;background:#000;border:1px dashed #FFD700;border-radius:14px;padding:16px}
+.code-box.show{display:block}
+.code{font-size:32px;font-weight:900;letter-spacing:6px;color:#FFD700}
+.steps{text-align:left;background:#14141f;border-radius:12px;padding:12px;margin-top:14px;font-size:12px;line-height:1.8;color:#ccc}
+.steps b{color:#fff}
+.status{margin-top:10px;font-size:12px;color:#00ff88}
+.error{color:#ff6b81;font-size:12px;margin-top:10px}
+small{color:#666;font-size:11px;display:block;margin-top:14px}
+</style>
+</head>
+<body>
+<div class="card">
+<img src="https://i.postimg.cc/6qdcFj0C/IMG-20261209-WA0180.jpg">
+<h1><span>NEXUS</span> BOT v4</h1>
+<p>WhatsApp Bot Generator - Weka namba yako, pata Pairing Code, kisha Link Device kwenye WhatsApp.</p>
+
+<label>WHATSAPP NUMBER</label>
+<input id="number" type="tel" placeholder="255773001107" value="255">
+<button id="btn" onclick="generate()">⚡ GENERATE CODE</button>
+
+<div id="err" class="error"></div>
+
+<div id="codeBox" class="code-box">
+<div style="font-size:11px;color:#aaa">PAIRING CODE YAKO:</div>
+<div id="codeText" class="code">--------</div>
+<button onclick="copyCode()" style="margin-top:10px;background:#222;color:#FFD700;border:1px solid #FFD700">📋 COPY CODE</button>
+<div class="steps">
+<b>Hatua za ku-Link:</b><br>
+1. Fungua <b>WhatsApp</b> > <b>⋮</b> > <b>Linked Devices</b><br>
+2. Bonyeza <b>Link a Device</b><br>
+3. Chagua <b>Link with phone number instead</b><br>
+4. Weka hii code hapo juu<br>
+5. Subiri bot i-connect ✅
+</div>
+<div id="status" class="status"></div>
+</div>
+<small>© NEXUS BOT v4 | Owner: mohd | Powered by NexusTV</small>
+</div>
+
+<script>
+async function generate(){
+  let num = document.getElementById('number').value.trim();
+  let btn = document.getElementById('btn');
+  let err = document.getElementById('err');
+  err.textContent='';
+  if(!num || num.length < 10){ err.textContent='Weka namba sahihi mfano 255773001107'; return; }
+  btn.disabled=true; btn.textContent='⏳ INATENGENEZA CODE...';
+  try{
+    let res = await fetch('/api/pair',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({number:num})});
+    let data = await res.json();
+    if(data.success){
+      document.getElementById('codeBox').classList.add('show');
+      document.getElementById('codeText').textContent = data.code;
+      checkStatus();
+    } else err.textContent = data.error || 'Imeshindwa, jaribu tena';
+  }catch(e){ err.textContent='Server error, jaribu tena'; }
+  btn.disabled=false; btn.textContent='⚡ GENERATE CODE';
+}
+function copyCode(){
+  let c = document.getElementById('codeText').textContent;
+  navigator.clipboard.writeText(c).then(()=> alert('Code imekopiwa: '+c));
+}
+async function checkStatus(){
+  let int = setInterval(async ()=>{
+    let r = await fetch('/api/status'); let d = await r.json();
+    if(d.connected){
+      document.getElementById('status').textContent = '✅ IMEUNGANISHWA! Sasa andika .menu kwenye WhatsApp yako';
+      clearInterval(int);
+    }
+  }, 3000);
+}
+</script>
+</body>
+</html>
